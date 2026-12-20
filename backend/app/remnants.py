@@ -6,6 +6,11 @@ from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from .schemas import Instance
+from solver.baseline import solve
+from solver.checker import validate
+import time
+from shapely.geometry import Polygon
 
 class Remnant(BaseModel):
     name: str = Field(min_length=1, max_length=100)
@@ -15,6 +20,12 @@ class Remnant(BaseModel):
     length: int = Field(gt=0, le=6000)
     width: int = Field(gt=0, le=1500)
     source: str = Field(max_length=200)
+
+class SearchRequest(BaseModel):
+    instance: Instance
+    requested: int = Field(ge=1, le=500)
+    material: str = Field(default="", max_length=100)
+    color: str = Field(default="", max_length=80)
 
 class Change(BaseModel):
     status: Literal["available","reserved","used"]
@@ -35,6 +46,38 @@ def remnant_router(path: Path):
     def list_remnants():
         with closing(connect()) as con:
             return [dict(row) for row in con.execute("SELECT * FROM remnants ORDER BY rowid DESC")]
+    @router.post("/search")
+    def search_remnants(body: SearchRequest):
+        # Each stored remnant is evaluated independently, with the actual rigid
+        # geometry checked after the conservative bounding-box construction.
+        pattern = body.instance.model_dump(mode="json", exclude_none=True)
+        if any("vertices" in piece and not Polygon(piece["vertices"]).is_valid for piece in pattern["pieces"]):
+            raise HTTPException(422, "Rập chứa đa giác tự cắt hoặc suy biến.")
+        material = body.material.strip().casefold()
+        color = body.color.strip().casefold()
+        with closing(connect()) as con:
+            candidates = [dict(r) for r in con.execute(
+                "SELECT * FROM remnants WHERE status='available' ORDER BY rowid DESC"
+            )]
+        candidates = [r for r in candidates if material in r["material"].casefold()
+                      and color in r["color"].casefold()]
+        if len(candidates) > 100:
+            raise HTTPException(422, "Có hơn 100 mảnh phù hợp. Hãy lọc chất liệu hoặc màu cụ thể hơn.")
+        result = []
+        for remnant in candidates:
+            instance = {**pattern, "L": remnant["length"], "W": remnant["width"]}
+            placements = solve(instance, time.monotonic() + 1.0)
+            # Count complete sets only and retain a concrete plan up to demand.
+            report = validate(instance, placements)
+            if not report["valid"]:
+                raise HTTPException(500, "Không xác minh được một phương án tìm vải.")
+            count = min(report["n"], body.requested)
+            if count:
+                selected = [row for row in placements if row["set_id"] <= count]
+                result.append({"remnant": remnant, "products": count, "placements": selected})
+        result.sort(key=lambda r: (-r["products"], r["remnant"]["length"] * r["remnant"]["width"]))
+        return {"results": result, "searched": len(candidates), "requested": body.requested}
+
     @router.get("/{remnant_id}")
     def read_remnant(remnant_id: str):
         with closing(connect()) as con:

@@ -1,3 +1,4 @@
+import { RemnantSearchPage } from '@/pages/product/RemnantSearchPage'
 import { ImpactPage } from '@/pages/product/ImpactPage'
 import { XRayPage } from '@/pages/product/XRayPage'
 import { LifeProPage } from '@/pages/product/LifeProPage'
@@ -19,6 +20,7 @@ export const router = createBrowserRouter([
       { path: 'tac-dong', element: <ImpactPage /> },
       { path: 'x-ray', element: <XRayPage /> },
       { path: 'life-pro', element: <LifeProPage /> },
+      { path: 'tim-vai', element: <RemnantSearchPage /> },
       { path: 'kho-vai', element: <PassportPage /> },
       { path: '*', element: <NotFound /> },
     ],

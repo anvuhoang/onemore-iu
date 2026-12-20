@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { request } from '@/shared/api/client'
@@ -87,6 +88,7 @@ export function PassportPage() {
   return (
     <div className={s.page}>
       <h1>Digital Fabric Passport</h1>
+      <Link to="/tim-vai">Tìm vải dư theo rập →</Link>
       <p>Đăng ký mảnh vải đo thực tế, tra cứu QR và cập nhật tồn kho.</p>
       {error && <p role="alert">{error}</p>}
       <div className={s.grid}>

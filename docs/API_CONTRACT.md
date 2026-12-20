@@ -71,3 +71,7 @@ Danh sách `Job`, job mới nhất đứng đầu. Không bắt buộc ở bản
 - GET /api/v1/remnants/{id}: tra cứu theo mã QR.
 - PATCH /api/v1/remnants/{id}: cập nhật status (available, reserved, used). used là trạng thái cuối.
 - length/width là kích thước vùng chữ nhật đo xác nhận (mm), lưu SQLite cùng thư mục DATA_DIR. Không sửa placements hay điểm thi.
+
+### Tìm vải dư
+
+POST /api/v1/remnants/search nhận instance theo định dạng BTC, requested từ 1 đến 500, material và color tùy chọn. Trả từng mảnh available có thể xếp ít nhất một bộ, kèm placements đã kiểm tra. Mỗi mảnh được đánh giá độc lập bằng heuristic hộp bao; số sản phẩm là kết quả tìm được, không phải cận tối đa. Lọc tối đa 100 mảnh mỗi lần.
