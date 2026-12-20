@@ -2,8 +2,8 @@ import { Copy, Download } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Hint } from '@/shared/components'
 import { downloadText, sha256 } from '@/shared/lib/file'
+import { submissionText } from '@/shared/lib/fingerprint'
 import { fmtInt } from '@/shared/lib/format'
-import { serializePlacements } from '@/shared/lib/problemJson'
 import type { Placement } from '@/shared/types/problem'
 import s from './ExportPanel.module.css'
 
@@ -15,7 +15,7 @@ interface Props {
 
 /** The submission file: download, copy, and a fingerprint to tie it to checker screenshots. */
 export function ExportPanel({ placements, baseName }: Props) {
-  const text = useMemo(() => serializePlacements({ placements }), [placements])
+  const text = useMemo(() => submissionText(placements), [placements])
   const [hash, setHash] = useState('')
   const [copied, setCopied] = useState(false)
   useEffect(() => {

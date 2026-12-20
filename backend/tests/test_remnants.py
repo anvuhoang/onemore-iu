@@ -40,7 +40,7 @@ def test_search_matches_only_available_and_returns_complete_valid_layouts(tmp_pa
     assert validate({**instance, "L":170, "W":110}, row["placements"])["valid"]
     assert client.post("/api/v1/remnants/search", json={"instance":instance,"requested":0}).status_code == 422
     assert data["plan"] == {"allocations": [{"remnant_id": good["id"], "products": 1}],
-                            "products": 1, "shortfall": 2}
+                            "products": 1, "shortfall": 2, "area": 18700}
 
 
 def test_record_offcut_creates_linked_child_and_marks_parent_used(tmp_path):
@@ -76,6 +76,82 @@ def test_old_database_without_parent_column_is_migrated(tmp_path):
     assert client.get("/api/v1/remnants/old").json()["parent_id"] is None
 
 
+def test_plan_minimises_total_area_where_greedy_would_not():
+    from app.remnants import plan_allocation
+    # Tham lam lấy a (3) rồi b: 1100 mm². Tối ưu là b + c: 400 mm².
+    plan = plan_allocation([_match("a", 3, 900, 1), _match("b", 2, 200, 1), _match("c", 2, 200, 1)], 4)
+    assert sorted(a["remnant_id"] for a in plan["allocations"]) == ["b", "c"]
+    assert plan["area"] == 400 and plan["shortfall"] == 0
+
+
+PANEL = {"L": 6000, "W": 1500, "pieces": [
+    {"id": "panel", "quantity": 2, "vertices": [[0,0],[80,0],[80,105],[0,105]]}]}
+
+
+def _search(client, requested=1):
+    return client.post("/api/v1/remnants/search", json={"instance": PANEL, "requested": requested}).json()
+
+
+def _reserve_body(data):
+    rows = {r["remnant"]["id"]: r for r in data["results"]}
+    return {"instance": PANEL, "allocations": [
+        {"remnant_id": a["remnant_id"], "products": a["products"],
+         "placements": [p for p in rows[a["remnant_id"]]["placements"] if p["set_id"] <= a["products"]]}
+        for a in data["plan"]["allocations"]]}
+
+
+def _new(client, name, length=170, width=110):
+    return client.post("/api/v1/remnants", json=dict(
+        name=name, material="Denim", color="Blue", location="A1",
+        length=length, width=width, source="")).json()
+
+
+def test_reserve_is_all_or_nothing_and_stores_checked_layout(tmp_path):
+    client = TestClient(create_app(tmp_path))
+    one, two = _new(client, "One"), _new(client, "Two")
+    body = _reserve_body(_search(client, 2))
+    assert len(body["allocations"]) == 2
+    client.patch("/api/v1/remnants/" + two["id"], json={"status": "reserved"})
+    clash = client.post("/api/v1/remnants/reserve", json=body)
+    assert clash.status_code == 409
+    assert client.get("/api/v1/remnants/" + one["id"]).json()["status"] == "available"
+    client.patch("/api/v1/remnants/" + two["id"], json={"status": "available"})
+    # Sơ đồ giả (chồng mảnh) bị checker từ chối, không giữ chỗ gì.
+    fake = {**body, "allocations": [{**body["allocations"][0], "placements":
+            body["allocations"][0]["placements"][:1] * 2}]}
+    assert client.post("/api/v1/remnants/reserve", json=fake).status_code == 422
+    assert client.get("/api/v1/remnants/" + one["id"]).json()["status"] == "available"
+    ok = client.post("/api/v1/remnants/reserve", json=body)
+    assert ok.status_code == 200
+    assert {r["status"] for r in ok.json()} == {"reserved"}
+    row = client.get("/api/v1/remnants/" + one["id"]).json()
+    assert row["has_layout"] is True and "layout" not in row
+    client.patch("/api/v1/remnants/" + one["id"], json={"status": "available"})
+    assert client.get("/api/v1/remnants/" + one["id"]).json()["has_layout"] is False
+
+
+def test_offcut_is_checked_against_stored_layout(tmp_path):
+    client = TestClient(create_app(tmp_path))
+    parent = _new(client, "Wide", length=300, width=110)
+    data = _search(client, 1)
+    assert client.post("/api/v1/remnants/reserve", json=_reserve_body(data)).status_code == 200
+    used = max(max(v[0] for v in p["vertices"]) for p in data["results"][0]["placements"])
+    free = int(300 - used) - 2
+    url = "/api/v1/remnants/" + parent["id"] + "/offcuts"
+    # Cả tấm 300 x 110 chồng lên vùng đã cắt: bị từ chối dù không lớn hơn mảnh gốc.
+    bad = client.post(url, json={"length": 290, "width": 110})
+    assert bad.status_code == 422 and "chồng" in bad.json()["detail"]
+    good = client.post(url, json={"length": free, "width": 110})
+    assert good.status_code == 201 and good.json()["check"] == "layout"
+
+
+def test_offcut_without_layout_reports_size_only_check(tmp_path):
+    client = TestClient(create_app(tmp_path))
+    parent = _new(client, "Loose", length=300, width=110)
+    r = client.post("/api/v1/remnants/" + parent["id"] + "/offcuts", json={"length": 100, "width": 100})
+    assert r.status_code == 201 and r.json()["check"] == "size"
+
+
 def _match(rid, products, length, width=100):
     return {"remnant": {"id": rid, "length": length, "width": width}, "products": products}
 
@@ -83,7 +159,8 @@ def _match(rid, products, length, width=100):
 def test_plan_prefers_smallest_single_piece_that_covers_rest():
     from app.remnants import plan_allocation
     plan = plan_allocation([_match("big", 5, 500), _match("mid", 3, 300), _match("small", 2, 200)], 2)
-    assert plan == {"allocations": [{"remnant_id": "small", "products": 2}], "products": 2, "shortfall": 0}
+    assert plan == {"allocations": [{"remnant_id": "small", "products": 2}], "products": 2, "shortfall": 0,
+                    "area": 20000}
 
 
 def test_plan_combines_pieces_without_reusing_one():
@@ -95,7 +172,7 @@ def test_plan_combines_pieces_without_reusing_one():
     short = plan_allocation([_match("a", 3, 300), _match("b", 2, 200)], 9)
     assert [a["remnant_id"] for a in short["allocations"]] == ["a", "b"]
     assert short["products"] == 5 and short["shortfall"] == 4
-    assert plan_allocation([], 3) == {"allocations": [], "products": 0, "shortfall": 3}
+    assert plan_allocation([], 3) == {"allocations": [], "products": 0, "shortfall": 3, "area": 0}
 
 
 def test_search_plan_across_two_remnants_is_geometrically_valid(tmp_path):
