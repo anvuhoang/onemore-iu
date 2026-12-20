@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { NavLink, Outlet } from 'react-router-dom'
 import { LayoutCheckRunner } from '@/features/layout-check'
+import { DemoBanner } from '@/shared/demo/DemoParts'
 import { ServerStatus } from '@/features/server-status'
 import { useSession } from '@/shared/store/session'
 import s from './AppShell.module.css'
@@ -41,6 +42,7 @@ export function AppShell() {
         </div>
       </header>
       <main className={s.main}>
+        <DemoBanner />
         <Outlet />
       </main>
       <LayoutCheckRunner />

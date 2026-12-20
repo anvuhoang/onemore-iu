@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSession } from '@/shared/store/session'
+import { DemoEmpty } from '@/shared/demo/DemoParts'
+import { useDemoSession } from '@/shared/demo/demo'
 import s from './Product.module.css'
 const fmt = (n: number) => n.toLocaleString('vi-VN')
 export function ImpactPage() {
+  const demo = useDemoSession()
   const layouts = useSession((st) => st.layouts).filter((l) => l.check.state === 'done' && l.check.report.valid)
   const [daily, setDaily] = useState(100),
     [days, setDays] = useState(26),
@@ -17,7 +20,7 @@ export function ImpactPage() {
     return (
       <div className={s.page}>
         <h1>ONE MORE Impact</h1>
-        <p>Cần hai sơ đồ hợp lệ của cùng bộ rập.</p>
+        <DemoEmpty loading={demo.loading} hint="Cần hai sơ đồ hợp lệ của cùng bộ rập." />
         <Link to="/">Về bàn giác</Link>
       </div>
     )
