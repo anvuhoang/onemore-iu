@@ -5,10 +5,13 @@ import { MarkerCanvas } from '@/features/layout-viewer'
 import { ACCESSORY_TEMPLATES, OffcutSummary, TemplatePicker, useOffcutFill } from '@/features/offcut-reuse'
 import { Button } from '@/shared/components'
 import { useActiveLayout, useSession } from '@/shared/store/session'
+import { DemoEmpty } from '@/shared/demo/DemoParts'
+import { useDemoSession } from '@/shared/demo/demo'
 import s from './OffcutPage.module.css'
 
 /** ONE MORE LIFE: keep the main layout fixed and look for accessory pieces in what it leaves behind. */
 export function OffcutPage() {
+  const demo = useDemoSession()
   const instance = useSession((st) => st.instance)
   const layout = useActiveLayout() ?? null
   const [templateId, setTemplateId] = useState(ACCESSORY_TEMPLATES[0].id)
@@ -25,10 +28,10 @@ export function OffcutPage() {
       <div className={s.page}>
         <div className={s.intro}>
           <h1>Vải dư còn cắt được gì?</h1>
-          <p>
-            Mở một bộ rập và tạo một sơ đồ ở bàn giác trước. ONE MORE LIFE giữ nguyên sơ đồ đó và tìm chỗ cho rập phụ kiện trong
-            phần vải còn lại.
-          </p>
+          <DemoEmpty
+            loading={demo.loading}
+            hint="Mở một bộ rập và tạo một sơ đồ ở bàn giác trước. ONE MORE LIFE giữ nguyên sơ đồ đó và tìm chỗ cho rập phụ kiện trong phần vải còn lại."
+          />
           <Link to="/" className={s.back}>
             Về bàn giác
           </Link>

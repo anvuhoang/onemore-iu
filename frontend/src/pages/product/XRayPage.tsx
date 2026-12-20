@@ -4,6 +4,8 @@ import { pointPolygonDistance } from '@/shared/lib/geometry/distance'
 import { bbox, circleBBox } from '@/shared/lib/geometry/polygon'
 import type { Instance, Placement, Point } from '@/shared/types/problem'
 import { useSession } from '@/shared/store/session'
+import { DemoEmpty } from '@/shared/demo/DemoParts'
+import { useDemoSession } from '@/shared/demo/demo'
 import s from './Product.module.css'
 function Drawing({
   instance,
@@ -80,6 +82,7 @@ function Drawing({
   )
 }
 export function XRayPage() {
+  const demo = useDemoSession()
   const instance = useSession((st) => st.instance),
     layouts = useSession((st) => st.layouts)
   const [beforeId, setBefore] = useState(''),
@@ -92,7 +95,7 @@ export function XRayPage() {
     return (
       <div className={s.page}>
         <h1>Fabric X-Ray</h1>
-        <p>Cần hai phương án của cùng bộ rập.</p>
+        <DemoEmpty loading={demo.loading} hint="Cần hai phương án của cùng bộ rập." />
         <Link to="/">Về bàn giác</Link>
       </div>
     )

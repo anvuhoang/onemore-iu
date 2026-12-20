@@ -6,9 +6,12 @@ import { createWorkerClient } from '@/shared/lib/worker/createWorkerClient'
 import { ACCESSORY_TEMPLATES } from '@/features/offcut-reuse/utils/offcut'
 import { downloadText } from '@/shared/lib/file'
 import type { ProRequest, ProResult } from './pro.worker'
+import { DemoEmpty } from '@/shared/demo/DemoParts'
+import { useDemoSession } from '@/shared/demo/demo'
 import s from './Product.module.css'
 const call = createWorkerClient<ProRequest>(() => new Worker(new URL('./pro.worker.ts', import.meta.url), { type: 'module' }))
 export function LifeProPage() {
+  const demo = useDemoSession()
   const instance = useSession((st) => st.instance),
     layout = useActiveLayout()
   const [objective, setObjective] = useState<'area' | 'products' | 'value'>('area'),
@@ -22,7 +25,7 @@ export function LifeProPage() {
     return (
       <div className={s.page}>
         <h1>ONE MORE LIFE Pro</h1>
-        <p>Cần sơ đồ chính hợp lệ.</p>
+        <DemoEmpty loading={demo.loading} hint="Cần sơ đồ chính hợp lệ." />
         <Link to="/">Về bàn giác</Link>
       </div>
     )

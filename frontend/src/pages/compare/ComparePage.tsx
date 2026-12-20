@@ -7,11 +7,14 @@ import { fmtArea, fmtPct, fmtSeconds } from '@/shared/lib/format'
 import { summarize } from '@/shared/lib/metrics'
 import { useSession } from '@/shared/store/session'
 import type { Layout } from '@/shared/types/layout'
+import { DemoEmpty } from '@/shared/demo/DemoParts'
+import { useDemoSession } from '@/shared/demo/demo'
 import s from './ComparePage.module.css'
 
 const side = (l: Layout) => (l.check.state === 'done' ? { ...l.check.report, runtimeS: l.runtimeS } : null)
 
 export function ComparePage() {
+  const demo = useDemoSession()
   const instance = useSession((st) => st.instance)
   const layouts = useSession((st) => st.layouts)
   const [aId, bId] = useSession((st) => st.compare)
@@ -23,10 +26,10 @@ export function ComparePage() {
       <div className={s.page}>
         <div className={s.intro}>
           <h1>So sánh hai phương án</h1>
-          <p>
-            Cần ít nhất hai sơ đồ trên cùng một bộ rập, ví dụ một lần chạy chế độ cơ sở và một lần chạy tối ưu. Hiện có{' '}
-            {layouts.length} phương án.
-          </p>
+          <DemoEmpty
+            loading={demo.loading}
+            hint={`Cần ít nhất hai sơ đồ trên cùng một bộ rập, ví dụ một lần chạy chế độ cơ sở và một lần chạy tối ưu. Hiện có ${layouts.length} phương án.`}
+          />
           <Link to="/" className={s.back}>
             Về bàn giác để tạo thêm
           </Link>
