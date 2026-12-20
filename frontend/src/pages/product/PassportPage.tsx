@@ -16,6 +16,7 @@ type Row = {
   width: number
   source: string
   status: 'available' | 'reserved' | 'used'
+  parent_id: string | null
 }
 const names = { available: 'Còn kho', reserved: 'Đã giữ chỗ', used: 'Đã sử dụng' }
 export function PassportPage() {
@@ -67,6 +68,27 @@ export function PassportPage() {
       await reload()
     } catch (e) {
       setError(String(e))
+    }
+  }
+  async function recordOffcut(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!item) return
+    setBusy(true)
+    setError('')
+    const form = e.currentTarget,
+      d = Object.fromEntries(new FormData(form))
+    try {
+      const row = await request<Row>('/remnants/' + item.id + '/offcuts', {
+        method: 'POST',
+        body: JSON.stringify({ length: Number(d.length), width: Number(d.width), location: d.location }),
+      })
+      await reload()
+      setSelected(row.id)
+      form.reset()
+    } catch (e) {
+      setError(String(e))
+    } finally {
+      setBusy(false)
     }
   }
   async function check() {
@@ -192,6 +214,48 @@ export function PassportPage() {
                 </button>
               </div>
               {fit?.id === item.id + ':' + templateId && <p>{fit.value} sản phẩm hoàn chỉnh có thể xếp.</p>}
+              {item.parent_id && (
+                <p>
+                  Mảnh gốc:{' '}
+                  <button onClick={() => setSelected(item.parent_id!)}>
+                    {items.find((r) => r.id === item.parent_id)?.name ?? item.parent_id}
+                  </button>
+                </p>
+              )}
+              {items.some((r) => r.parent_id === item.id) && (
+                <div>
+                  <h3>Phần dư đã ghi nhận</h3>
+                  <ul>
+                    {items
+                      .filter((r) => r.parent_id === item.id)
+                      .map((r) => (
+                        <li key={r.id}>
+                          <button onClick={() => setSelected(r.id)}>{r.name}</button> · {r.length} × {r.width} mm ·{' '}
+                          {names[r.status]}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+              <form onSubmit={recordOffcut} aria-label="Ghi nhận phần dư">
+                <h3>Ghi nhận phần dư sau khi cắt</h3>
+                <div className={s.fields}>
+                  <label>
+                    Dài đo được (mm)
+                    <input required type="number" min="1" max={Math.max(item.length, item.width)} name="length" />
+                  </label>
+                  <label>
+                    Rộng đo được (mm)
+                    <input required type="number" min="1" max={Math.max(item.length, item.width)} name="width" />
+                  </label>
+                  <label>
+                    Vị trí cất (để trống nếu giữ nguyên)
+                    <input name="location" maxLength={100} />
+                  </label>
+                  <button disabled={busy}>Tạo hồ sơ phần dư</button>
+                </div>
+                <p className={s.note}>Hồ sơ con giữ chất liệu, màu và liên kết về mảnh gốc; mảnh gốc chuyển sang Đã sử dụng.</p>
+              </form>
               <p className={s.note}>QR dẫn về web hiện tại. Kích thước là vùng chữ nhật sử dụng được do người dùng xác nhận.</p>
             </div>
           )}

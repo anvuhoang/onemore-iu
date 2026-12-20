@@ -75,3 +75,9 @@ Danh sách `Job`, job mới nhất đứng đầu. Không bắt buộc ở bản
 ### Tìm vải dư
 
 POST /api/v1/remnants/search nhận instance theo định dạng BTC, requested từ 1 đến 500, material và color tùy chọn. Trả từng mảnh available có thể xếp ít nhất một bộ, kèm placements đã kiểm tra. Mỗi mảnh được đánh giá độc lập bằng heuristic hộp bao; số sản phẩm là kết quả tìm được, không phải cận tối đa. Lọc tối đa 100 mảnh mỗi lần.
+
+Kết quả có thêm `plan`: `allocations` (`remnant_id`, `products`), `products` và `shortfall`. Kế hoạch chọn tham lam, mỗi mảnh dùng tối đa một lần: nếu một mảnh đủ phần còn thiếu thì lấy mảnh nhỏ nhất đủ, không thì lấy mảnh cho nhiều sản phẩm nhất. Không đảm bảo ít hao hụt nhất. Placements của một allocation là các dòng có `set_id <= products`.
+
+### Ghi nhận phần dư
+
+POST /api/v1/remnants/{id}/offcuts nhận `length`, `width` (mm, đo thực tế) và `location` tùy chọn. Tạo hồ sơ con `available` cùng chất liệu, màu, có `parent_id` trỏ về mảnh gốc; mảnh gốc chuyển `used`. Trả 404 nếu không có mảnh gốc, 422 nếu phần dư lớn hơn mảnh gốc (kể cả khi xoay 90°). Mọi hồ sơ có thêm trường `parent_id` (null nếu không có mảnh gốc); CSDL cũ được thêm cột tự động.
