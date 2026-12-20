@@ -1,5 +1,6 @@
 """API v1 của ONE MORE. Chạy: uvicorn app.main:app --port 8000"""
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -10,10 +11,18 @@ from fastapi.responses import FileResponse, JSONResponse
 from .jobs import BACKEND_DIR, JobStore
 from .schemas import JobRequest
 from .remnants import remnant_router
+from .demo_seed import seed_demo
 
 
 def create_app(data_dir: Path | None = None, solver_cmd: str | None = None) -> FastAPI:
-    app = FastAPI(title="ONE MORE API")
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # Public demo: fill an empty inventory with labelled sample data.
+        if os.getenv("SEED_DEMO") == "1":
+            await seed_demo(app)
+        yield
+
+    app = FastAPI(title="ONE MORE API", lifespan=lifespan)
     # Khi dev, Vite chuyển tiếp /api nên không cần CORS; dùng khi web gọi thẳng.
     app.add_middleware(
         CORSMiddleware,
@@ -70,6 +79,20 @@ def create_app(data_dir: Path | None = None, solver_cmd: str | None = None) -> F
             media_type="application/json",
             filename="placements.json",
         )
+
+    static_dir = os.getenv("STATIC_DIR")
+    if static_dir:
+        # Single-container deploy: serve the built web; unknown paths fall back to the SPA.
+        root = Path(static_dir).resolve()
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def web(path: str):
+            if path.startswith("api/"):
+                raise HTTPException(404, "Không có endpoint này")
+            file = (root / path).resolve()
+            if path and file.is_file() and file.is_relative_to(root):
+                return FileResponse(file)
+            return FileResponse(root / "index.html")
 
     return app
 

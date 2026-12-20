@@ -1,0 +1,40 @@
+name: hf-space
+
+# Pushes main to the Hugging Face Space after CI-tested merges.
+# Needs repository secret HF_TOKEN (write token) and variable HF_SPACE (e.g. user/one-more).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-space
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_SPACE: ${{ vars.HF_SPACE }}
+    steps:
+      - name: Skip when the Space is not configured
+        if: env.HF_TOKEN == '' || env.HF_SPACE == ''
+        run: echo "HF_TOKEN or HF_SPACE not set; nothing to deploy."
+      - uses: actions/checkout@v4
+        if: env.HF_TOKEN != '' && env.HF_SPACE != ''
+      - name: Push snapshot to the Space
+        if: env.HF_TOKEN != '' && env.HF_SPACE != ''
+        run: |
+          cp deploy/hf-space/README.md README.md
+          rm -rf .git
+          git init -q -b main
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA::7} from GitHub"
+          git push -f "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main

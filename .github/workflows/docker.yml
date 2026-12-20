@@ -1,0 +1,39 @@
+name: docker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t onemore .
+      - name: Run the container as Hugging Face would and probe it
+        run: |
+          docker run -d --name app -p 7860:7860 onemore
+          for i in $(seq 1 60); do curl -fs localhost:7860/api/v1/health && break; sleep 2; done
+          curl -fs localhost:7860/api/v1/health | grep '"ok"'
+          curl -fs localhost:7860/ | grep -i '<div id="root"'
+          curl -fs localhost:7860/kho-vai | grep -i '<div id="root"'
+          test "$(curl -fs localhost:7860/api/v1/remnants | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')" = 13
+          JOB=$(curl -fs -X POST localhost:7860/api/v1/jobs -H 'Content-Type: application/json' \
+            -d "{\"instance\": $(cat frontend/public/samples/de-bai-vi-du.json), \"mode\": \"baseline\", \"time_limit_s\": 10}" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["job_id"])')
+          for i in $(seq 1 60); do
+            S=$(curl -fs localhost:7860/api/v1/jobs/$JOB | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')
+            echo "job $JOB: $S"; [ "$S" = succeeded ] && break; [ "$S" = failed ] && exit 1; sleep 2
+          done
+          test "$S" = succeeded
+      - if: failure()
+        run: docker logs app
