@@ -3,8 +3,8 @@ import { CheckVerdict, ViolationList } from '@/features/layout-check'
 import { ExportPanel } from '@/features/layout-export'
 import { NotchMeter } from '@/shared/components'
 import { fmtArea, fmtInt, fmtPct, fmtSeconds } from '@/shared/lib/format'
-import { downloadText, sha256 } from '@/shared/lib/file'
-import { serializePlacements } from '@/shared/lib/problemJson'
+import { downloadText } from '@/shared/lib/file'
+import { placementsFingerprint } from '@/shared/lib/fingerprint'
 import { buildReportHtml } from '@/shared/lib/report'
 import { summarize } from '@/shared/lib/metrics'
 import type { Layout } from '@/shared/types/layout'
@@ -43,7 +43,7 @@ export function ResultPanel({ instance, instanceName, layout, onFocusViolation }
         type="button"
         disabled={!report}
         onClick={async () => {
-          const hash = await sha256(serializePlacements({ placements: layout.placements }))
+          const hash = await placementsFingerprint(layout.placements)
           const html = buildReportHtml({ instance, instanceName, layout, placementsSha256: hash, generatedAt: new Date() })
           const base = (instanceName ?? 'layout').replace(/\.json$/i, '')
           downloadText(`${base}.bao-cao.html`, html, 'text/html')

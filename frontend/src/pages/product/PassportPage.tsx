@@ -17,6 +17,11 @@ type Row = {
   source: string
   status: 'available' | 'reserved' | 'used'
   parent_id: string | null
+  has_layout: boolean
+}
+const offcutChecks = {
+  layout: 'Đã kiểm phần dư không chồng lên sơ đồ cắt đã lưu.',
+  size: 'Mảnh gốc chưa có sơ đồ cắt đã lưu, nên chỉ kiểm được kích thước.',
 }
 const names = { available: 'Còn kho', reserved: 'Đã giữ chỗ', used: 'Đã sử dụng' }
 export function PassportPage() {
@@ -27,7 +32,8 @@ export function PassportPage() {
     [busy, setBusy] = useState(false),
     [fit, setFit] = useState<{ id: string; value: number } | null>(null),
     [query, setQuery] = useState(''),
-    [templateId, setTemplateId] = useState(ACCESSORY_TEMPLATES[0].id)
+    [templateId, setTemplateId] = useState(ACCESSORY_TEMPLATES[0].id),
+    [offcutNote, setOffcutNote] = useState({ id: '', text: '' })
   async function reload() {
     try {
       setItems(await request<Row[]>('/remnants'))
@@ -75,15 +81,17 @@ export function PassportPage() {
     if (!item) return
     setBusy(true)
     setError('')
+    setOffcutNote({ id: '', text: '' })
     const form = e.currentTarget,
       d = Object.fromEntries(new FormData(form))
     try {
-      const row = await request<Row>('/remnants/' + item.id + '/offcuts', {
+      const row = await request<Row & { check: keyof typeof offcutChecks }>('/remnants/' + item.id + '/offcuts', {
         method: 'POST',
         body: JSON.stringify({ length: Number(d.length), width: Number(d.width), location: d.location }),
       })
       await reload()
       setSelected(row.id)
+      setOffcutNote({ id: row.id, text: offcutChecks[row.check] })
       form.reset()
     } catch (e) {
       setError(String(e))
@@ -189,6 +197,8 @@ export function PassportPage() {
               <p>
                 {item.material} · {item.color} · {item.location} · {names[item.status]}
               </p>
+              {item.has_layout && <p>Có sơ đồ cắt đã qua checker, lưu khi giữ chỗ từ trang Tìm vải.</p>}
+              {offcutNote.id === item.id && <p role="status">{offcutNote.text}</p>}
               <div className={s.actions}>
                 <button disabled={item.status !== 'available'} onClick={() => change('reserved')}>
                   Giữ chỗ
@@ -239,6 +249,11 @@ export function PassportPage() {
               )}
               <form onSubmit={recordOffcut} aria-label="Ghi nhận phần dư">
                 <h3>Ghi nhận phần dư sau khi cắt</h3>
+                <p className={s.note}>
+                  {item.has_layout
+                    ? 'Phần dư phải nằm ở một góc mảnh gốc và không chồng lên sơ đồ cắt đã lưu.'
+                    : 'Mảnh này chưa có sơ đồ cắt đã lưu, nên chỉ kiểm được phần dư không lớn hơn mảnh gốc.'}
+                </p>
                 <div className={s.fields}>
                   <label>
                     Dài đo được (mm)
