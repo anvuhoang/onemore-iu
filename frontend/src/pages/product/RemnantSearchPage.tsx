@@ -10,7 +10,8 @@ import s from './Product.module.css'
 
 type Remnant = { id: string; name: string; material: string; color: string; location: string; length: number; width: number }
 type Match = { remnant: Remnant; products: number; placements: Placement[] }
-type Response = { results: Match[]; searched: number; requested: number }
+type Plan = { allocations: { remnant_id: string; products: number }[]; products: number; shortfall: number }
+type Response = { results: Match[]; searched: number; requested: number; plan: Plan }
 function makePattern(index: number): Instance {
   const template = ACCESSORY_TEMPLATES[index]
   return {
@@ -38,7 +39,8 @@ export function RemnantSearchPage() {
   const [result, setResult] = useState<{ data: Response; pattern: Instance } | null>(null)
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [expanded, setExpanded] = useState('')
+    [expanded, setExpanded] = useState(''),
+    [reserved, setReserved] = useState('')
   function choose(value: string) {
     setTemplate(value)
     setResult(null)
@@ -70,6 +72,7 @@ export function RemnantSearchPage() {
     setError('')
     setResult(null)
     setExpanded('')
+    setReserved('')
     try {
       const data = await request<Response>('/remnants/search', {
         method: 'POST',
@@ -81,6 +84,31 @@ export function RemnantSearchPage() {
     } finally {
       setBusy(false)
     }
+  }
+  async function reservePlan(plan: Plan) {
+    setBusy(true)
+    setError('')
+    const done: string[] = []
+    try {
+      for (const a of plan.allocations) {
+        await request('/remnants/' + a.remnant_id, { method: 'PATCH', body: JSON.stringify({ status: 'reserved' }) })
+        done.push(a.remnant_id)
+      }
+      setReserved('Đã giữ chỗ ' + done.length + ' mảnh. Lần tìm sau sẽ không tính lại các mảnh này.')
+    } catch (e) {
+      setError(
+        'Giữ chỗ được ' + done.length + '/' + plan.allocations.length + ' mảnh: ' + (e instanceof Error ? e.message : String(e)),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  function planJson(data: Response, pattern: Instance) {
+    const remnants = data.plan.allocations.map((a) => {
+      const m = data.results.find((x) => x.remnant.id === a.remnant_id)!
+      return { remnant: m.remnant, products: a.products, placements: m.placements.filter((p) => p.set_id <= a.products) }
+    })
+    return JSON.stringify({ pattern, requested: data.requested, plan: data.plan, remnants }, null, 2)
   }
   return (
     <div className={s.page}>
@@ -143,7 +171,43 @@ export function RemnantSearchPage() {
               <p>
                 Đã kiểm tra {result.data.searched} mảnh · nhu cầu {result.data.requested} sản phẩm.
               </p>
-              {!result.data.results.length && <p>Chưa tìm được mảnh phù hợp với cấu hình xếp đã thử.</p>}
+              {!result.data.searched && (
+                <p>Không có mảnh nào còn kho khớp điều kiện. Kiểm tra bộ lọc hoặc các mảnh đang giữ chỗ.</p>
+              )}
+              {result.data.searched > 0 && !result.data.results.length && (
+                <p>Chưa tìm được mảnh phù hợp với cấu hình xếp đã thử.</p>
+              )}
+              {result.data.plan.allocations.length > 0 && (
+                <article className={s.card} aria-label="Kế hoạch phối hợp">
+                  <h3>Kế hoạch phối hợp</h3>
+                  <p>
+                    <strong>
+                      {result.data.plan.products}/{result.data.requested} sản phẩm
+                    </strong>{' '}
+                    từ {result.data.plan.allocations.length} mảnh, mỗi mảnh dùng một lần.
+                    {result.data.plan.shortfall > 0 && ' Còn thiếu ' + result.data.plan.shortfall + ' sản phẩm.'}
+                  </p>
+                  <ul>
+                    {result.data.plan.allocations.map((a) => {
+                      const r = result.data.results.find((m) => m.remnant.id === a.remnant_id)?.remnant
+                      return (
+                        <li key={a.remnant_id}>
+                          {r ? r.name + ' · ' + r.length + ' × ' + r.width + ' mm' : a.remnant_id}: {a.products} sản phẩm
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  <div className={s.actions}>
+                    <button disabled={busy || !!reserved} onClick={() => void reservePlan(result.data.plan)}>
+                      Giữ chỗ các mảnh trong kế hoạch
+                    </button>
+                    <button onClick={() => downloadText('remnant-plan.json', planJson(result.data, result.pattern))}>
+                      Tải kế hoạch
+                    </button>
+                  </div>
+                  {reserved && <p role="status">{reserved}</p>}
+                </article>
+              )}
               {result.data.results.map(({ remnant: r, products, placements }) => (
                 <article key={r.id} className={s.card}>
                   <h3>{r.name}</h3>
@@ -183,7 +247,7 @@ export function RemnantSearchPage() {
           )}
           <p className={s.note}>
             Mỗi mảnh được thử riêng bằng cách xếp hộp bao và kiểm tra hình học. Số tìm được là phương án khả thi, có thể còn cách
-            xếp tốt hơn. Kết quả từ nhiều mảnh chưa được cộng thành một kế hoạch chung.
+            xếp tốt hơn. Kế hoạch phối hợp chọn mảnh theo heuristic tham lam, không đảm bảo ít hao hụt nhất.
           </p>
         </section>
       </div>

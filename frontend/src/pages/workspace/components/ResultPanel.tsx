@@ -3,6 +3,9 @@ import { CheckVerdict, ViolationList } from '@/features/layout-check'
 import { ExportPanel } from '@/features/layout-export'
 import { NotchMeter } from '@/shared/components'
 import { fmtArea, fmtInt, fmtPct, fmtSeconds } from '@/shared/lib/format'
+import { downloadText, sha256 } from '@/shared/lib/file'
+import { serializePlacements } from '@/shared/lib/problemJson'
+import { buildReportHtml } from '@/shared/lib/report'
 import { summarize } from '@/shared/lib/metrics'
 import type { Layout } from '@/shared/types/layout'
 import type { Instance } from '@/shared/types/problem'
@@ -35,6 +38,19 @@ export function ResultPanel({ instance, instanceName, layout, onFocusViolation }
       </div>
 
       <CheckVerdict check={layout.check} />
+
+      <button
+        type="button"
+        disabled={!report}
+        onClick={async () => {
+          const hash = await sha256(serializePlacements({ placements: layout.placements }))
+          const html = buildReportHtml({ instance, instanceName, layout, placementsSha256: hash, generatedAt: new Date() })
+          const base = (instanceName ?? 'layout').replace(/\.json$/i, '')
+          downloadText(`${base}.bao-cao.html`, html, 'text/html')
+        }}
+      >
+        Xuất báo cáo một trang
+      </button>
 
       <div className={s.tabs} role="tablist" aria-label="Chi tiết kết quả">
         <button role="tab" aria-selected={tab === 'violations'} onClick={() => setTab('violations')}>
